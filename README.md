@@ -6,23 +6,14 @@ weird-charts is a [hugo](https://gohugo.io/) static site, backed by the magic of
 ## contributing
 submissions are welcome!  send in your weird charts, be rewarded with a [contributor](https://weirdcharts.com/contributor/) page for eternity. 
 
-### 🌟 RECOMMENDED: USE THE CLAUDE CODE SKILL! 🌟
+### use the add-post skill
 
-This repo ships with a [Claude Code](https://claude.com/claude-code) skill that does the whole thing for you. Three steps:
+Fork and clone `almartin82/weird-charts`, then open the repository in Codex or Claude Code. Give the [add-post skill](.claude/skills/add-post/SKILL.md) one or more Reddit post URLs, X status URLs, or direct image URLs.
 
-1. **fork + clone** the repo:
-   ```bash
-   gh repo fork almartin82/weird-charts --clone
-   cd weird-charts
-   ```
-2. **run the skill** in Claude Code, pasting any tweet URL or image URL:
-   ```
-   /add-post https://x.com/someone/status/1234567890
-   ```
-   It picks the next post number, assigns quirky tags (you can override them), writes the markdown file, commits, pushes to a branch on your fork, and opens a PR back against this repo.
-3. **wait for the PR to be merged.** That's it.
+- Codex: `$add-post <url>`
+- Claude Code: `/add-post <url>`
 
-If you don't use Claude Code, the manual instructions below still work fine.
+The skill checks the chart, proposes tags, and opens a pull request from your fork. The maintainer merges accepted submissions.
 
 ### manual contributing
 
