@@ -1,145 +1,56 @@
 ---
 name: add-post
-description: Add a new weird-charts post from a Twitter/X status link (or raw image URL). Parses the link, picks the next post number, assigns quirky tags, writes the markdown file, and commits + pushes to main. Use when the user pastes an x.com / twitter.com status URL, an image URL, or says "add post" / "new chart".
+description: Submit charts to Weird Charts from Reddit posts, X or Twitter status links, or direct image URLs. Use when asked to add or submit a chart. Accept one or more links in the same request.
 ---
 
-# add-post
+# Submit a Weird Charts post
 
-Turn a pasted link into a published weird-charts post.
+## Find the chart
 
-## Input
+- **Reddit post:** Open the post. Find the chart's original image from the post's media link or gallery, preferably a direct `i.redd.it` URL. Fetch the image and inspect it. Use the Reddit post as the citation and name the author when available. If a gallery has several unambiguous charts, include the charts the user requested. Ask which image to use only when the choice affects the submission.
+- **Direct image:** Fetch and inspect it. Link to the original source page when you can identify it. Use the image URL as the citation if it is the only verified source.
+- **X or Twitter status:** Extract the username and numeric status ID. Ignore any photo suffix or query string. Run `node scripts/cache_tweets.mjs <status-id>` and verify that it creates `data/tweets/<status-id>.json` and downloads the referenced files under `static/tweet-media/<status-id>/`. Include both in the submission. Inspect the downloaded chart.
 
-A Twitter/X status URL, e.g. `https://x.com/darioperkins/status/2054837194615824871/photo/1`,
-or a raw image URL for non-tweet charts. May arrive as `/add-post <url>` or just pasted in chat.
+Check the response body or image decoder to confirm that the media URL serves an image. If the URL serves HTML or the source is inaccessible, try the original post's media link. If the image still cannot be verified, identify the blocked source and ask for the image.
 
-## Steps
+## Write the posts
 
-### 1. Parse the link
+Read the repository's contribution guide and follow its checkout rules. Fetch the official default branch before picking numbers. Search the posts for each source URL, post ID, or image URL to avoid duplicates. Use the next five-digit number after the highest post number. Give each source its own Markdown file under `content/posts/`.
 
-For a tweet, extract username and status ID:
-`(?:twitter\.com|x\.com)/([^/]+)/status/([0-9]+)` — ignore any `/photo/N` suffix and `?query` params.
+Set the current date with its UTC offset. Use the owner's stated contributor name or the local Git user name for a fork. Use Andy in the canonical repository. Choose two or three short, lowercase tags that fit the chart. Tell the user the tags before you commit and apply any corrections they give.
 
-If it's not a tweet URL, treat it as a raw image and use the `rawhtml` path (step 4b).
+Use this pattern for Reddit and direct images:
 
-### 2. Pick the next post number
-
-```bash
-ls content/posts/*.md | sort | tail -1
-```
-Increment the number, zero-pad to 5 digits (e.g. `00551` → `00552`).
-
-### 3. Pick tags
-
-View the chart so the tags actually fit — use the `/browse` skill on the tweet URL, or
-fetch the tweet. Assign 2-3 tags in the spirit of existing posts: quirky, observational,
-lowercase. Examples already in the repo: `things that go up`, `grimacing`, `group chat`,
-`sad`, `curves`, `VORP`, `nyt`. **Show the user the tags before committing** — they can override.
-
-### 4a. Write the file (tweet)
-
-`content/posts/NNNNN.md`:
-```
+```markdown
 ---
-date: <output of: date "+%Y-%m-%dT%H:%M:%S%z">
-contributor: "Andy"
+date: <current timestamp with UTC offset>
+contributor: "<contributor>"
 tags:
 - tag one
 - tag two
 ---
+
+{{< rawhtml >}}
+  <img src="DIRECT_IMAGE_URL" alt="Brief description of what the chart shows.">
+{{< /rawhtml >}}
+
+[Source author or site](SOURCE_PAGE_URL)
+```
+
+For X or Twitter, use the same front matter followed by:
+
+```markdown
 {{< tweet-simple "STATUS_ID" >}}
 <!-- {< tweet user="USERNAME" id="STATUS_ID" >}} -->
 ```
-Keep the commented-out line — it future-proofs against Twitter's oEmbed API changing.
 
-### 4b. Write the file (raw image)
+Keep the citation and any caption accurate. If a chart is satire, identify it as such or explain the joke.
 
-`content/posts/NNNNN.md`:
-```
----
-date: <output of: date "+%Y-%m-%dT%H:%M:%S%z">
-contributor: "Andy"
-tags:
-- tag one
-- tag two
----
-{{< rawhtml >}}
-  <img src="IMAGE_URL">
-{{< /rawhtml >}}
-[source-name](SOURCE_URL)
-```
-Always include a citation link to the source page below the image.
+## Submit and verify
 
-### 4c. Cache the tweet (tweet posts only)
+1. Build with the Hugo version in the Pages workflow, when available. Check each generated post for the chart, credit, contributor, and tags. Confirm that the diff contains only the submitted posts and any required tweet cache files.
+2. **Fork:** Commit to a short topic branch and push the branch to the fork. Open a pull request to the default branch of `almartin82/weird-charts`. Put the source links, tags, and verification result in the PR. If GitHub CLI cannot open the PR, report the blocker and give the fork compare link. The maintainer owns the merge.
+3. **Canonical repository:** Use the canonical publish path only with a verified canonical remote and maintainer authority. Follow its checkout rules. Confirm the Pages deployment and check the published post.
+4. Return the PR link and its verified state, or the live post link after publication. A fork submission is complete when GitHub shows the PR. Report publication only after you check the live page.
 
-Run the tweet cache script for the new ID:
-
-```bash
-node scripts/cache_tweets.mjs <STATUS_ID>
-```
-
-This downloads the tweet's media to `static/tweet-media/<id>/` and writes metadata to
-`data/tweets/<id>.json`. The shortcode reads from this cache and renders a static `<img>`
-card with author and permalink — no `widgets.js`, no iframe, no cross-origin handshake at
-runtime. Without this step the shortcode silently falls back to the runtime widget, which
-defeats the caching strategy and makes mobile load extremely slow.
-
-Both the JSON and the downloaded media must be `git add`-ed in step 6.
-
-### 5. Detect: canonical repo or a fork?
-
-Before committing, figure out where you are:
-
-```bash
-git remote get-url origin
-```
-
-- If origin is `almartin82/weird-charts` (any of `git@github.com:almartin82/weird-charts.git`, `https://github.com/almartin82/weird-charts.git`, etc.) → **canonical path** (step 6a).
-- Anything else (a fork) → **PR path** (step 6b). This is the right path for any contributor who isn't almartin82.
-
-Also update the `contributor` field in the frontmatter: on the canonical repo it stays `"Andy"`, but on a fork, ask the user what name they want on their [contributor page](https://weirdcharts.com/contributor/) (default to their git `user.name` if they don't care).
-
-### 6a. Canonical path — commit + push to main
-
-Terse lowercase commit message describing the chart (`win expectancy`, `browns`).
-NEVER add `Co-Authored-By` or any AI attribution. Push to `main` — this deploys the site.
-
-```bash
-git add content/posts/NNNNN.md data/tweets/<id>.json static/tweet-media/<id>
-git commit -m "<terse message>"
-git push
-```
-
-For raw-image posts, skip the `data/` and `static/tweet-media/` paths (no cache to add).
-
-### 6b. Fork path — branch, push, open a PR
-
-The contributor isn't almartin82, so don't push to their `main`. Instead, open a PR back against `almartin82/weird-charts` so the assignment actually completes.
-
-```bash
-# branch name: short, lowercase, derived from the chart subject
-git checkout -b add-<short-slug>
-
-git add content/posts/NNNNN.md data/tweets/<id>.json static/tweet-media/<id>
-git commit -m "<terse message>"
-git push -u origin HEAD
-
-gh pr create \
-  --repo almartin82/weird-charts \
-  --base main \
-  --title "<terse message>" \
-  --body "Adds post NNNNN via the add-post Claude Code skill.
-
-Tags: tag one, tag two
-Source: <original tweet/image URL>"
-```
-
-NEVER add `Co-Authored-By` or any AI attribution to the commit or PR body.
-
-If `gh` isn't installed or auth'd, fall back to printing the compare URL the user can click:
-`https://github.com/almartin82/weird-charts/compare/main...<their-username>:<branch>?expand=1`
-
-## Notes
-
-- `contributor` defaults to `"Andy"` on the canonical repo. On a fork, use the contributor's name.
-- The numbering scheme is purely cosmetic (keeps files sorting nicely). On a fork, still pick the next number from `content/posts/` — collisions are fine, the maintainer can renumber on merge.
-- If the oEmbed render looks broken on the live site, the raw-image path is the fallback.
+Use a short lowercase commit subject. Keep commit and PR text free of agent attribution.
